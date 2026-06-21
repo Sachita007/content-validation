@@ -1,0 +1,63 @@
+{
+  "name": "ai-media-processing-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @media/shared && npm run build -w @media/api && npm run build -w @media/worker && npm run build -w @media/web",
+    "dev:api": "npm run build -w @media/shared && npm run dev -w @media/api",
+    "dev:worker": "npm run build -w @media/shared && npm run dev -w @media/worker",
+    "dev:web": "npm run build -w @media/shared && npm run dev -w @media/web",
+    "lint": "eslint .",
+    "test": "npm run build -w @media/shared && vitest run",
+    "typecheck": "npm run build -w @media/shared && npm run typecheck -w @media/api && npm run typecheck -w @media/worker && npm run typecheck -w @media/web"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "latest",
+    "@aws-sdk/s3-request-presigner": "latest",
+    "bcryptjs": "latest",
+    "bullmq": "latest",
+    "cookie-parser": "latest",
+    "cors": "latest",
+    "dotenv": "latest",
+    "express": "latest",
+    "file-type": "latest",
+    "ioredis": "latest",
+    "jsonwebtoken": "latest",
+    "multer": "latest",
+    "pg": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "uuid": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@eslint/js": "latest",
+    "@types/bcryptjs": "latest",
+    "@types/cookie-parser": "latest",
+    "@types/cors": "latest",
+    "@types/express": "latest",
+    "@types/jsonwebtoken": "latest",
+    "@types/multer": "latest",
+    "@types/node": "latest",
+    "@types/pg": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@vitejs/plugin-react": "latest",
+    "eslint": "latest",
+    "globals": "latest",
+    "jsdom": "latest",
+    "tsx": "latest",
+    "typescript": "latest",
+    "typescript-eslint": "latest",
+    "vite": "latest",
+    "vitest": "latest"
+  }
+}
