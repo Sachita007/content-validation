@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Queue, type JobsOptions } from 'bullmq';
 
 export const IMAGE_PROCESSING_QUEUE_NAME = 'image-processing' as const;
@@ -38,7 +39,7 @@ export function createImageProcessingQueue(config: QueueConfig): ImageProcessing
   return {
     async enqueueImageProcessingJob(jobId) {
       const options: JobsOptions = {
-        jobId,
+        jobId: `${jobId}-${randomUUID()}`,
         attempts: config.attempts,
         backoff: {
           type: 'exponential',

@@ -8,10 +8,13 @@ import { createS3ObjectStorage } from '@media/storage';
 import type { ApiConfig } from './config/env.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
 import { AuthRepository } from './repositories/authRepository.js';
+import { JobRepository } from './repositories/jobRepository.js';
 import { MediaRepository } from './repositories/mediaRepository.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createJobRouter } from './routes/jobRoutes.js';
 import { createMediaRouter } from './routes/mediaRoutes.js';
 import { AuthService } from './services/authService.js';
+import { JobService } from './services/jobService.js';
 import { MediaService } from './services/mediaService.js';
 
 export function createApp(config: ApiConfig, logger: Logger) {
@@ -41,6 +44,8 @@ export function createApp(config: ApiConfig, logger: Logger) {
     removeOnFailCount: config.QUEUE_REMOVE_ON_FAIL_COUNT
   });
   const mediaService = new MediaService(mediaRepository, storage, imageProcessingQueue, logger);
+  const jobRepository = new JobRepository(prisma);
+  const jobService = new JobService(jobRepository, storage, imageProcessingQueue, logger);
   app.use(
     cors({
       origin: config.CORS_ORIGIN,
@@ -56,6 +61,7 @@ export function createApp(config: ApiConfig, logger: Logger) {
 
   app.use('/api/auth', createAuthRouter(authService, config, logger));
   app.use('/api/media', createMediaRouter(mediaService, config, logger));
+  app.use('/api/jobs', createJobRouter(jobService, config, logger));
   app.use(createErrorHandler(logger));
 
   return app;

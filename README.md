@@ -4,7 +4,7 @@ Production-grade image upload and asynchronous AI processing system.
 
 ## Current status
 
-Phase 6 worker processing pipeline complete.
+Phase 7 job access and retry API complete.
 
 Implemented foundation pieces:
 
@@ -40,8 +40,9 @@ Implemented foundation pieces:
 - Hugging Face caption and Google Vision label/safety provider clients
 - processing result persistence with flagged category detection
 - completed, flagged, and failed job notifications
+- protected job list, detail, result, source-file URL, and retry endpoints
 
-Job list/detail endpoints, retry endpoint, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
+Frontend screens, SSE updates, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
 
 ## Repository layout
 
@@ -125,6 +126,28 @@ Current behavior:
 - returns `202 Accepted` with the `jobId`
 
 The worker consumes queued jobs, downloads the stored image bytes, runs caption/label/safety providers, stores results, records attempts, and emits completion/flag/failure notifications.
+
+## Job API
+
+Implemented endpoints:
+
+```txt
+GET  /api/jobs
+GET  /api/jobs/:jobId
+GET  /api/jobs/:jobId/result
+GET  /api/jobs/:jobId/file
+POST /api/jobs/:jobId/retry
+```
+
+All job endpoints require `Authorization: Bearer <access-token>`.
+
+Current behavior:
+
+- lists only the authenticated user's jobs
+- returns job detail with normalized result data when available
+- returns signed read URLs for the original private object
+- retries failed jobs by resetting their state and enqueueing a new BullMQ job
+- rejects retry requests for jobs that are not failed
 
 ## Structured logging
 
