@@ -29,14 +29,15 @@ export function createMediaRouter(mediaService: MediaService, config: ApiConfig,
         throw new AppError(401, 'unauthenticated', 'Authentication is required');
       }
 
-      const mediaFile = await mediaService.uploadMedia(request.user.id, request.file);
+      const uploadResult = await mediaService.uploadMedia(request.user.id, request.file);
 
       logger.info('media.upload.accepted', {
         userId: request.user.id,
-        mediaFileId: mediaFile.mediaFileId
+        mediaFileId: uploadResult.mediaFile.mediaFileId,
+        jobId: uploadResult.jobId
       });
 
-      response.status(201).json({ mediaFile });
+      response.status(202).json(uploadResult);
     })
   );
 

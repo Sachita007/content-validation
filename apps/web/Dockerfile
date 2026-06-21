@@ -8,6 +8,7 @@ COPY packages/shared/package.json packages/shared/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/logger/package.json packages/logger/package.json
 COPY packages/storage/package.json packages/storage/package.json
+COPY packages/queue/package.json packages/queue/package.json
 RUN npm ci
 
 FROM deps AS build

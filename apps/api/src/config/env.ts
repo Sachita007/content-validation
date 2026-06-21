@@ -4,6 +4,11 @@ import { z } from 'zod';
 const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  REDIS_URL: z.string().url(),
+  QUEUE_ATTEMPTS: z.coerce.number().int().positive().default(3),
+  QUEUE_BACKOFF_DELAY_MS: z.coerce.number().int().positive().default(5000),
+  QUEUE_REMOVE_ON_COMPLETE_COUNT: z.coerce.number().int().positive().default(1000),
+  QUEUE_REMOVE_ON_FAIL_COUNT: z.coerce.number().int().positive().default(5000),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),

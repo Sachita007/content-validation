@@ -1,8 +1,9 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
-import { prisma } from '@media/database';
+import { getPrismaClient } from '@media/database';
 import type { Logger } from '@media/logger';
+import { createImageProcessingQueue } from '@media/queue';
 import { createS3ObjectStorage } from '@media/storage';
 import type { ApiConfig } from './config/env.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
@@ -15,6 +16,7 @@ import { MediaService } from './services/mediaService.js';
 
 export function createApp(config: ApiConfig, logger: Logger) {
   const app = express();
+  const prisma = getPrismaClient();
   const authRepository = new AuthRepository(prisma);
   const authService = new AuthService(authRepository, {
     jwtAccessSecret: config.JWT_ACCESS_SECRET,
@@ -31,8 +33,14 @@ export function createApp(config: ApiConfig, logger: Logger) {
     signedUrlTtlSeconds: config.SIGNED_URL_TTL_SECONDS
   });
   const mediaRepository = new MediaRepository(prisma);
-  const mediaService = new MediaService(mediaRepository, storage, logger);
-
+  const imageProcessingQueue = createImageProcessingQueue({
+    redisUrl: config.REDIS_URL,
+    attempts: config.QUEUE_ATTEMPTS,
+    backoffDelayMs: config.QUEUE_BACKOFF_DELAY_MS,
+    removeOnCompleteCount: config.QUEUE_REMOVE_ON_COMPLETE_COUNT,
+    removeOnFailCount: config.QUEUE_REMOVE_ON_FAIL_COUNT
+  });
+  const mediaService = new MediaService(mediaRepository, storage, imageProcessingQueue, logger);
   app.use(
     cors({
       origin: config.CORS_ORIGIN,

@@ -4,12 +4,12 @@ Production-grade image upload and asynchronous AI processing system.
 
 ## Current status
 
-Phase 4 storage and upload foundation complete.
+Phase 5 queue-backed job creation complete.
 
 Implemented foundation pieces:
 
 - npm workspace monorepo
-- API, worker, web, shared, logger, storage, and database package folders
+- API, worker, web, shared, logger, storage, queue, and database package folders
 - TypeScript base config
 - ESLint config
 - Docker Compose service skeleton
@@ -18,6 +18,7 @@ Implemented foundation pieces:
 - Prisma schema and initial PostgreSQL migration
 - Shared `@media/database` Prisma client helper
 - Shared `@media/storage` S3-compatible object storage wrapper
+- Shared `@media/queue` BullMQ image-processing queue wrapper
 - Environment variable example
 - Express API app structure
 - Signup, login, refresh, logout, and current-user auth endpoints
@@ -30,8 +31,11 @@ Implemented foundation pieces:
 - protected image upload endpoint
 - server-side upload validation for file size, extension, MIME type, and file signature
 - media file metadata persistence
+- processing job creation during upload
+- BullMQ enqueueing with `{ jobId }` payload
+- queued job state persistence
 
-Job creation, queue integration, worker pipeline, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
+Worker pipeline, job list/detail endpoints, retry endpoint, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
 
 ## Repository layout
 
@@ -44,6 +48,7 @@ apps/
 packages/
   database/  Prisma client helper
   logger/    Pino-backed structured logger
+  queue/     BullMQ queue wrapper
   storage/   S3-compatible object storage wrapper
   shared/    Shared types/constants
 ```
@@ -108,8 +113,12 @@ Current behavior:
 - checks extension, declared MIME type, and file signature
 - uploads bytes to private S3-compatible object storage
 - stores media metadata in PostgreSQL
+- creates a processing job
+- enqueues `{ jobId }` into the `image-processing` BullMQ queue
+- marks the job as `queued`
+- returns `202 Accepted` with the `jobId`
 
-This phase intentionally does not create a processing job yet. Job creation and BullMQ enqueueing are the next phase.
+The worker does not process queued jobs yet. Worker processing is the next phase.
 
 ## Structured logging
 

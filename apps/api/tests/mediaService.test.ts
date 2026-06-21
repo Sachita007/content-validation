@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Logger } from '@media/logger';
+import type { EnqueuedJob } from '@media/queue';
 import type { ObjectStorage } from '@media/storage';
-import type { CreateMediaFileInput, MediaFileRecord } from '../src/repositories/mediaRepository';
-import { MediaService, type MediaRepositoryPort } from '../src/services/mediaService';
+import { JobStatus } from '@media/database';
+import type {
+  CreateMediaFileInput,
+  JobRecord,
+  MediaFileRecord
+} from '../src/repositories/mediaRepository';
+import { MediaService, type ImageProcessingQueuePort, type MediaRepositoryPort } from '../src/services/mediaService';
 import type { UploadCandidate } from '../src/services/uploadValidation';
 
 const onePixelPng = Buffer.from(
@@ -34,58 +40,114 @@ function createSilentLogger(): Logger {
 }
 
 describe('MediaService', () => {
-  it('uploads the object before storing media metadata', async () => {
+  it('stores media metadata, creates a job, and enqueues processing', async () => {
     const uploadedKeys: string[] = [];
-    const storage: ObjectStorage = {
-      async uploadObject(input) {
-        uploadedKeys.push(input.key);
-      },
-      async deleteObject() {},
-      async getSignedReadUrl() {
-        return 'https://storage.example/signed-url';
+    const enqueuedJobIds: string[] = [];
+    const storage = createStorage({ uploadedKeys });
+    const queue: ImageProcessingQueuePort = {
+      enqueueImageProcessingJob(jobId) {
+        enqueuedJobIds.push(jobId);
+        return Promise.resolve({ queueJobId: `queue-${jobId}` });
       }
     };
-    const repository: MediaRepositoryPort = {
-      createMediaFile(input) {
-        return Promise.resolve(toMediaFileRecord(input));
-      }
-    };
-    const service = new MediaService(repository, storage, createSilentLogger());
+    const repository = createRepository();
+    const service = new MediaService(repository, storage, queue, createSilentLogger());
 
     const response = await service.uploadMedia('user-1', createUpload());
 
     expect(uploadedKeys).toHaveLength(1);
     expect(uploadedKeys[0]).toMatch(/^media\/user-1\/.+\.png$/);
+    expect(enqueuedJobIds).toEqual(['job-1']);
     expect(response).toMatchObject({
-      mediaFileId: 'media-file-1',
-      originalFilename: 'image.png',
-      mimeType: 'image/png',
-      sizeBytes: onePixelPng.byteLength
+      jobId: 'job-1',
+      status: JobStatus.queued,
+      mediaFile: {
+        mediaFileId: 'media-file-1',
+        originalFilename: 'image.png',
+        mimeType: 'image/png',
+        sizeBytes: onePixelPng.byteLength
+      }
     });
   });
 
-  it('deletes the uploaded object when metadata persistence fails', async () => {
+  it('deletes the uploaded object when metadata and job creation fails', async () => {
     const deletedKeys: string[] = [];
-    const storage: ObjectStorage = {
-      async uploadObject() {},
-      async deleteObject(key) {
-        deletedKeys.push(key);
-      },
-      async getSignedReadUrl() {
-        return 'https://storage.example/signed-url';
-      }
-    };
+    const storage = createStorage({ deletedKeys });
+    const queue = createQueue();
     const repository: MediaRepositoryPort = {
-      createMediaFile() {
+      createMediaFileWithJob() {
         return Promise.reject(new Error('database unavailable'));
+      },
+      markJobQueued() {
+        throw new Error('Unexpected queue success');
+      },
+      markJobQueueFailed() {
+        throw new Error('Unexpected queue failure mark');
       }
     };
-    const service = new MediaService(repository, storage, createSilentLogger());
+    const service = new MediaService(repository, storage, queue, createSilentLogger());
 
     await expect(service.uploadMedia('user-1', createUpload())).rejects.toThrow('database unavailable');
     expect(deletedKeys).toHaveLength(1);
   });
+
+  it('marks the job failed when enqueue fails', async () => {
+    const failedJobs: string[] = [];
+    const storage = createStorage();
+    const queue: ImageProcessingQueuePort = {
+      enqueueImageProcessingJob() {
+        return Promise.reject(new Error('redis unavailable'));
+      }
+    };
+    const repository = createRepository({ failedJobs });
+    const service = new MediaService(repository, storage, queue, createSilentLogger());
+
+    await expect(service.uploadMedia('user-1', createUpload())).rejects.toMatchObject({
+      code: 'queue_enqueue_failed'
+    });
+    expect(failedJobs).toEqual(['job-1:redis unavailable']);
+  });
 });
+
+function createStorage(state: { uploadedKeys?: string[]; deletedKeys?: string[] } = {}): ObjectStorage {
+  return {
+    async uploadObject(input) {
+      state.uploadedKeys?.push(input.key);
+    },
+    async deleteObject(key) {
+      state.deletedKeys?.push(key);
+    },
+    async getSignedReadUrl() {
+      return 'https://storage.example/signed-url';
+    }
+  };
+}
+
+function createQueue(result: EnqueuedJob = { queueJobId: 'queue-job-1' }): ImageProcessingQueuePort {
+  return {
+    enqueueImageProcessingJob() {
+      return Promise.resolve(result);
+    }
+  };
+}
+
+function createRepository(state: { failedJobs?: string[] } = {}): MediaRepositoryPort {
+  return {
+    createMediaFileWithJob(input) {
+      return Promise.resolve({
+        mediaFile: toMediaFileRecord(input),
+        job: toJobRecord({ status: JobStatus.pending })
+      });
+    },
+    markJobQueued(jobId, queueJobId) {
+      return Promise.resolve(toJobRecord({ id: jobId, status: JobStatus.queued, queueJobId }));
+    },
+    markJobQueueFailed(jobId, errorMessage) {
+      state.failedJobs?.push(`${jobId}:${errorMessage}`);
+      return Promise.resolve(toJobRecord({ id: jobId, status: JobStatus.failed }));
+    }
+  };
+}
 
 function toMediaFileRecord(input: CreateMediaFileInput): MediaFileRecord {
   return {
@@ -96,5 +158,15 @@ function toMediaFileRecord(input: CreateMediaFileInput): MediaFileRecord {
     sizeBytes: input.sizeBytes,
     checksum: input.checksum,
     createdAt: new Date('2026-06-21T00:00:00.000Z')
+  };
+}
+
+function toJobRecord(overrides: Partial<JobRecord> = {}): JobRecord {
+  return {
+    id: 'job-1',
+    status: JobStatus.pending,
+    queueJobId: null,
+    createdAt: new Date('2026-06-21T00:00:00.000Z'),
+    ...overrides
   };
 }
