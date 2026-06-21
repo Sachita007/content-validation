@@ -117,6 +117,9 @@ function createStorage(state: { uploadedKeys?: string[]; deletedKeys?: string[] 
     async deleteObject(key) {
       state.deletedKeys?.push(key);
     },
+    async getObjectBytes() {
+      return new Uint8Array();
+    },
     async getSignedReadUrl() {
       return 'https://storage.example/signed-url';
     }

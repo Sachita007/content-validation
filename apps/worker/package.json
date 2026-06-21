@@ -12,6 +12,11 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@media/shared": "*"
+    "@media/database": "*",
+    "@media/logger": "*",
+    "@media/queue": "*",
+    "@media/shared": "*",
+    "@media/storage": "*",
+    "bullmq": "latest"
   }
 }

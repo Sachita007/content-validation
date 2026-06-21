@@ -4,7 +4,7 @@ Production-grade image upload and asynchronous AI processing system.
 
 ## Current status
 
-Phase 5 queue-backed job creation complete.
+Phase 6 worker processing pipeline complete.
 
 Implemented foundation pieces:
 
@@ -34,15 +34,21 @@ Implemented foundation pieces:
 - processing job creation during upload
 - BullMQ enqueueing with `{ jobId }` payload
 - queued job state persistence
+- worker BullMQ consumer for `process-image` jobs
+- Prisma-backed worker job repository and attempt tracking
+- S3 object byte downloads for processing
+- Hugging Face caption and Google Vision label/safety provider clients
+- processing result persistence with flagged category detection
+- completed, flagged, and failed job notifications
 
-Worker pipeline, job list/detail endpoints, retry endpoint, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
+Job list/detail endpoints, retry endpoint, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
 
 ## Repository layout
 
 ```txt
 apps/
   api/       Express API service scaffold
-  worker/    BullMQ worker service scaffold
+  worker/    BullMQ image processing worker
   web/       React web app scaffold
 
 packages/
@@ -118,11 +124,11 @@ Current behavior:
 - marks the job as `queued`
 - returns `202 Accepted` with the `jobId`
 
-The worker does not process queued jobs yet. Worker processing is the next phase.
+The worker consumes queued jobs, downloads the stored image bytes, runs caption/label/safety providers, stores results, records attempts, and emits completion/flag/failure notifications.
 
 ## Structured logging
 
-The API uses `@media/logger`, backed by Pino, for structured JSON logs.
+The API and worker use `@media/logger`, backed by Pino, for structured JSON logs.
 
 Current fields include:
 
@@ -132,4 +138,4 @@ Current fields include:
 - `event`
 - request/error context when available
 
-Logs are written to stdout/stderr and are ready for future collection with Loki/Grafana. Keep high-cardinality values such as `userId` and future `jobId` in the JSON body, not as Loki labels.
+Logs are written to stdout/stderr and are ready for future collection with Loki/Grafana. Keep high-cardinality values such as `userId` and `jobId` in the JSON body, not as Loki labels.
