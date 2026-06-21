@@ -13,6 +13,7 @@
   "dependencies": {
     "@media/database": "*",
     "@media/logger": "*",
-    "@media/shared": "*"
+    "@media/shared": "*",
+    "@media/storage": "*"
   }
 }

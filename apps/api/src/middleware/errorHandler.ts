@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import multer from 'multer';
 import type { Logger } from '@media/logger';
 import { ZodError } from 'zod';
 import { isAppError } from '../errors/appError.js';
@@ -46,6 +47,27 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
 
+
+    if (error instanceof multer.MulterError) {
+      const statusCode = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+      const errorCode = error.code === 'LIMIT_FILE_SIZE' ? 'file_too_large' : 'multipart_upload_error';
+
+      logger.warn('request.upload_failed', {
+        method: request.method,
+        path: request.path,
+        statusCode,
+        errorCode,
+        multerCode: error.code
+      });
+
+      response.status(statusCode).json({
+        error: {
+          code: errorCode,
+          message: error.code === 'LIMIT_FILE_SIZE' ? 'Image file must be 5MB or smaller' : 'Upload failed'
+        }
+      });
+      return;
+    }
     logger.error('request.failed', {
       method: request.method,
       path: request.path,

@@ -8,16 +8,16 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/database && npm run build -w @media/api && npm run build -w @media/worker && npm run build -w @media/web",
+    "build": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/storage && npm run build -w @media/database && npm run build -w @media/api && npm run build -w @media/worker && npm run build -w @media/web",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "dev:api": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/database && npm run dev -w @media/api",
-    "dev:worker": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/database && npm run dev -w @media/worker",
+    "dev:api": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/storage && npm run build -w @media/database && npm run dev -w @media/api",
+    "dev:worker": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/storage && npm run build -w @media/database && npm run dev -w @media/worker",
     "dev:web": "npm run build -w @media/shared && npm run dev -w @media/web",
     "lint": "eslint .",
-    "test": "npm run build -w @media/shared && vitest run",
-    "typecheck": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/database && npm run typecheck -w @media/api && npm run typecheck -w @media/worker && npm run typecheck -w @media/web"
+    "test": "npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/storage && npm run build -w @media/database && vitest run",
+    "typecheck": "npm run db:generate && npm run build -w @media/shared && npm run build -w @media/logger && npm run build -w @media/storage && npm run build -w @media/database && npm run typecheck -w @media/api && npm run typecheck -w @media/worker && npm run typecheck -w @media/web"
   },
   "engines": {
     "node": ">=22"

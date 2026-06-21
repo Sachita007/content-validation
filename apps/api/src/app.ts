@@ -3,11 +3,15 @@ import cors from 'cors';
 import express from 'express';
 import { prisma } from '@media/database';
 import type { Logger } from '@media/logger';
+import { createS3ObjectStorage } from '@media/storage';
 import type { ApiConfig } from './config/env.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
 import { AuthRepository } from './repositories/authRepository.js';
+import { MediaRepository } from './repositories/mediaRepository.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createMediaRouter } from './routes/mediaRoutes.js';
 import { AuthService } from './services/authService.js';
+import { MediaService } from './services/mediaService.js';
 
 export function createApp(config: ApiConfig, logger: Logger) {
   const app = express();
@@ -17,6 +21,17 @@ export function createApp(config: ApiConfig, logger: Logger) {
     accessTokenTtlSeconds: config.ACCESS_TOKEN_TTL_SECONDS,
     refreshTokenTtlDays: config.REFRESH_TOKEN_TTL_DAYS
   });
+  const storage = createS3ObjectStorage({
+    endpoint: config.S3_ENDPOINT,
+    region: config.S3_REGION,
+    bucket: config.S3_BUCKET,
+    accessKeyId: config.S3_ACCESS_KEY_ID,
+    secretAccessKey: config.S3_SECRET_ACCESS_KEY,
+    forcePathStyle: config.S3_FORCE_PATH_STYLE,
+    signedUrlTtlSeconds: config.SIGNED_URL_TTL_SECONDS
+  });
+  const mediaRepository = new MediaRepository(prisma);
+  const mediaService = new MediaService(mediaRepository, storage, logger);
 
   app.use(
     cors({
@@ -32,6 +47,7 @@ export function createApp(config: ApiConfig, logger: Logger) {
   });
 
   app.use('/api/auth', createAuthRouter(authService, config, logger));
+  app.use('/api/media', createMediaRouter(mediaService, config, logger));
   app.use(createErrorHandler(logger));
 
   return app;

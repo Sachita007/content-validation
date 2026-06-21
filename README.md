@@ -4,12 +4,12 @@ Production-grade image upload and asynchronous AI processing system.
 
 ## Current status
 
-Phase 3 authentication foundation complete.
+Phase 4 storage and upload foundation complete.
 
 Implemented foundation pieces:
 
 - npm workspace monorepo
-- API, worker, web, shared, logger, and database package folders
+- API, worker, web, shared, logger, storage, and database package folders
 - TypeScript base config
 - ESLint config
 - Docker Compose service skeleton
@@ -17,6 +17,7 @@ Implemented foundation pieces:
 - Shared job/status/upload types
 - Prisma schema and initial PostgreSQL migration
 - Shared `@media/database` Prisma client helper
+- Shared `@media/storage` S3-compatible object storage wrapper
 - Environment variable example
 - Express API app structure
 - Signup, login, refresh, logout, and current-user auth endpoints
@@ -26,8 +27,11 @@ Implemented foundation pieces:
 - Prisma-backed refresh token storage
 - auth middleware for protected API routes
 - Pino-backed structured JSON logger package
+- protected image upload endpoint
+- server-side upload validation for file size, extension, MIME type, and file signature
+- media file metadata persistence
 
-Upload routes, job routes, queue integration, worker pipeline, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
+Job creation, queue integration, worker pipeline, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
 
 ## Repository layout
 
@@ -40,6 +44,7 @@ apps/
 packages/
   database/  Prisma client helper
   logger/    Pino-backed structured logger
+  storage/   S3-compatible object storage wrapper
   shared/    Shared types/constants
 ```
 
@@ -85,6 +90,26 @@ GET  /api/auth/me
 ```
 
 `/api/auth/me` requires an `Authorization: Bearer <access-token>` header. Refresh/logout use the HttpOnly refresh cookie.
+
+## Media upload API
+
+Implemented endpoint:
+
+```txt
+POST /api/media/upload
+```
+
+The endpoint requires `Authorization: Bearer <access-token>` and a multipart `file` field.
+
+Current behavior:
+
+- validates JPG/JPEG, PNG, and WEBP uploads
+- rejects files larger than 5MB
+- checks extension, declared MIME type, and file signature
+- uploads bytes to private S3-compatible object storage
+- stores media metadata in PostgreSQL
+
+This phase intentionally does not create a processing job yet. Job creation and BullMQ enqueueing are the next phase.
 
 ## Structured logging
 

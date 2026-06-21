@@ -12,7 +12,17 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  CORS_ORIGIN: z.string().url().default('http://localhost:5173')
+  CORS_ORIGIN: z.string().url().default('http://localhost:5173'),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300)
 });
 
 export type ApiConfig = z.infer<typeof envSchema>;
