@@ -1,0 +1,29 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  API_PORT: z.coerce.number().int().positive().default(4000),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  REFRESH_COOKIE_NAME: z.string().min(1).default('refresh_token'),
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  CORS_ORIGIN: z.string().url().default('http://localhost:5173')
+});
+
+export type ApiConfig = z.infer<typeof envSchema>;
+
+export function loadConfig(): ApiConfig {
+  const parsed = envSchema.safeParse(process.env);
+
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    throw new Error(`Invalid API configuration: ${issues.join(', ')}`);
+  }
+
+  return parsed.data;
+}

@@ -11,6 +11,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@media/database": "*",
+    "@media/logger": "*",
     "@media/shared": "*"
   }
 }
