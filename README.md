@@ -4,20 +4,22 @@ Production-grade image upload and asynchronous AI processing system.
 
 ## Current status
 
-Phase 1 foundation scaffold only.
+Phase 2 database foundation complete.
 
 Implemented foundation pieces:
 
 - npm workspace monorepo
-- API, worker, web, and shared package folders
+- API, worker, web, shared, and database package folders
 - TypeScript base config
 - ESLint config
 - Docker Compose service skeleton
 - Dockerfiles for API, worker, and web
 - Shared job/status/upload types
+- Prisma schema and initial PostgreSQL migration
+- Shared `@media/database` Prisma client helper
 - Environment variable example
 
-Application features, database schema, API routes, worker pipeline, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
+Application features, API routes, worker pipeline, frontend screens, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
 
 ## Repository layout
 
@@ -28,6 +30,7 @@ apps/
   web/       React web app scaffold
 
 packages/
+  database/  Prisma client helper
   shared/    Shared types/constants
 ```
 
@@ -35,6 +38,9 @@ packages/
 
 ```sh
 npm install
+npm run db:generate
+npm run db:migrate
+npm run db:deploy
 npm run typecheck
 npm run lint
 npm test

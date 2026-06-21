@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum JobStatus {
+  pending
+  queued
+  processing
+  completed
+  failed
+}
+
+enum AttemptStatus {
+  started
+  succeeded
+  failed
+}
+
+enum NotificationType {
+  job_flagged
+  job_failed
+  job_completed
+}
+
+model User {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  email        String         @unique
+  passwordHash String         @map("password_hash")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  refreshTokens RefreshToken[]
+  mediaFiles    MediaFile[]
+  jobs          Job[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  tokenHash         String    @unique @map("token_hash")
+  expiresAt         DateTime  @map("expires_at")
+  revokedAt         DateTime? @map("revoked_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  replacedByTokenId String?   @map("replaced_by_token_id") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model MediaFile {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  originalFilename String   @map("original_filename")
+  storageKey       String   @unique @map("storage_key")
+  mimeType         String   @map("mime_type")
+  sizeBytes        Int      @map("size_bytes")
+  checksum         String?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs Job[]
+
+  @@index([userId, createdAt])
+  @@map("media_files")
+}
+
+model Job {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String    @map("user_id") @db.Uuid
+  mediaFileId          String    @map("media_file_id") @db.Uuid
+  status               JobStatus @default(pending)
+  queueJobId           String?   @unique @map("queue_job_id")
+  attemptCount         Int       @default(0) @map("attempt_count")
+  lastErrorCode        String?   @map("last_error_code")
+  lastErrorMessage     String?   @map("last_error_message")
+  processingStartedAt  DateTime? @map("processing_started_at")
+  processingFinishedAt DateTime? @map("processing_finished_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaFile     MediaFile      @relation(fields: [mediaFileId], references: [id], onDelete: Restrict)
+  result        JobResult?
+  attempts      JobAttempt[]
+  notifications Notification[]
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@index([mediaFileId])
+  @@map("jobs")
+}
+
+model JobResult {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId              String   @unique @map("job_id") @db.Uuid
+  caption            String?
+  labels             Json
+  safetyResult       Json?    @map("safety_result")
+  flagged            Boolean  @default(false)
+  flaggedCategories  String[] @default([]) @map("flagged_categories")
+  rawCaptionResponse Json?    @map("raw_caption_response")
+  rawLabelResponse   Json?    @map("raw_label_response")
+  rawSafetyResponse  Json?    @map("raw_safety_response")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([flagged])
+  @@map("job_results")
+}
+
+model JobAttempt {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId         String        @map("job_id") @db.Uuid
+  attemptNumber Int           @map("attempt_number")
+  status        AttemptStatus
+  startedAt     DateTime      @default(now()) @map("started_at")
+  finishedAt    DateTime?     @map("finished_at")
+  failedStep    String?       @map("failed_step")
+  errorCode     String?       @map("error_code")
+  errorMessage  String?       @map("error_message")
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, attemptNumber])
+  @@map("job_attempts")
+}
+
+model Notification {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  jobId     String?          @map("job_id") @db.Uuid
+  type      NotificationType
+  message   String
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([jobId])
+  @@map("notifications")
+}
