@@ -53,7 +53,7 @@ export function NotificationCenter({ jobs, onSelect }: NotificationCenterProps) 
       return;
     }
 
-    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex=\"-1\"])'))
+    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
       .filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
     const first = focusable[0];
     const last = focusable.at(-1);
