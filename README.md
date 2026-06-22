@@ -466,6 +466,7 @@ When running API/worker directly on the host, adjust `.env` hostnames from Compo
 DATABASE_URL=postgres://media:media@localhost:5432/media
 REDIS_URL=redis://localhost:6379
 S3_ENDPOINT=http://localhost:9000
+S3_PUBLIC_ENDPOINT=http://localhost:9000
 VITE_API_BASE_URL=http://localhost:4000/api
 ```
 
@@ -495,6 +496,7 @@ VITE_API_BASE_URL=http://localhost:4000/api
 | `COOKIE_SECURE` | API | `false` | Set `true` only when serving HTTPS. |
 | `CORS_ORIGIN` | API | `http://localhost:5173` | Allowed browser origin. |
 | `S3_ENDPOINT` | API, worker | `http://minio:9000` | Optional custom S3 endpoint. Used for MinIO locally. Omit for AWS S3. |
+| `S3_PUBLIC_ENDPOINT` | API | `http://localhost:9000` | Optional browser-reachable endpoint for signed source URLs when API uses an internal MinIO hostname. Omit for AWS S3. |
 | `S3_REGION` | API, worker | `us-east-1` | S3 signing region. |
 | `S3_BUCKET` | API, worker | `media-uploads` | Bucket for original image objects. |
 | `S3_ACCESS_KEY_ID` | API, worker | `minioadmin` | S3-compatible access key. |

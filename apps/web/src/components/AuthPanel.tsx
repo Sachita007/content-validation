@@ -1,6 +1,8 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import type { LoginInput, SignupInput } from '../api/client';
+import { doSignupPasswordsMatch, getSignupPasswordError, hasValidSignupPasswordLength, SIGNUP_PASSWORD_MIN_LENGTH } from '../lib/authValidation';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Input } from './ui/Input';
@@ -18,11 +20,21 @@ export function AuthPanel({ error, loading, onLogin, onSignup }: AuthPanelProps)
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const signupPasswordError = mode === 'signup' ? getSignupPasswordError(password, confirmPassword) : null;
+  const visibleError = attemptedSubmit && signupPasswordError ? signupPasswordError : error;
+  const canSubmit = !loading && (mode === 'login' || signupPasswordError === null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setAttemptedSubmit(true);
 
     if (mode === 'signup') {
+      const passwordError = getSignupPasswordError(password, confirmPassword);
+      if (passwordError) {
+        return;
+      }
+
       await onSignup({ name, email, password });
       return;
     }
@@ -50,10 +62,10 @@ export function AuthPanel({ error, loading, onLogin, onSignup }: AuthPanelProps)
 
       <Card className="p-4" aria-label={mode === 'login' ? 'Sign in form' : 'Create account form'}>
         <div className="grid grid-cols-2 rounded-full bg-ink/5 p-1" role="tablist" aria-label="Authentication mode">
-          <button className={cn('rounded-full px-4 py-3 text-sm text-ink/65', mode === 'login' && 'bg-ink text-white')} type="button" onClick={() => setMode('login')}>
+          <button className={cn('rounded-full px-4 py-3 text-sm text-ink/65', mode === 'login' && 'bg-ink text-white')} type="button" onClick={() => { setMode('login'); setAttemptedSubmit(false); }}>
             Sign in
           </button>
-          <button className={cn('rounded-full px-4 py-3 text-sm text-ink/65', mode === 'signup' && 'bg-ink text-white')} type="button" onClick={() => setMode('signup')}>
+          <button className={cn('rounded-full px-4 py-3 text-sm text-ink/65', mode === 'signup' && 'bg-ink text-white')} type="button" onClick={() => { setMode('signup'); setAttemptedSubmit(false); }}>
             Create account
           </button>
         </div>
@@ -73,21 +85,66 @@ export function AuthPanel({ error, loading, onLogin, onSignup }: AuthPanelProps)
             Password
             <Input
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => { setPassword(event.target.value); setAttemptedSubmit(false); }}
               type="password"
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-              minLength={mode === 'signup' ? 8 : 1}
+              minLength={mode === 'signup' ? SIGNUP_PASSWORD_MIN_LENGTH : 1}
+              aria-describedby={mode === 'signup' ? 'password-rules' : undefined}
+              aria-invalid={mode === 'signup' && attemptedSubmit && !hasValidSignupPasswordLength(password)}
               required
             />
           </label>
 
-          {error ? <p className="rounded-xl border border-alert/20 bg-alert/10 p-3 text-sm text-alert">{error}</p> : null}
+          {mode === 'signup' ? (
+            <>
+              <label className="grid gap-1.5 text-sm text-ink/70">
+                Confirm password
+                <Input
+                  value={confirmPassword}
+                  onChange={(event) => { setConfirmPassword(event.target.value); setAttemptedSubmit(false); }}
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={SIGNUP_PASSWORD_MIN_LENGTH}
+                  aria-describedby="password-rules"
+                  aria-invalid={attemptedSubmit && !doSignupPasswordsMatch(password, confirmPassword)}
+                  required
+                />
+              </label>
+              <PasswordValidation password={password} confirmPassword={confirmPassword} />
+            </>
+          ) : null}
 
-          <Button disabled={loading} type="submit">
+          {visibleError ? <p role="alert" className="rounded-xl border border-alert/20 bg-alert/10 p-3 text-sm text-alert">{visibleError}</p> : null}
+
+          <Button disabled={!canSubmit} type="submit">
             {loading ? 'Working…' : mode === 'signup' ? 'Create account' : 'Sign in'}
           </Button>
         </form>
       </Card>
     </main>
+  );
+}
+
+function PasswordValidation({ password, confirmPassword }: { password: string; confirmPassword: string }) {
+  return (
+    <div id="password-rules" className="grid gap-2 rounded-xl border border-ink/10 bg-white/55 p-3 text-xs" aria-live="polite">
+      <ValidationRule valid={hasValidSignupPasswordLength(password)}>
+        At least {SIGNUP_PASSWORD_MIN_LENGTH} characters
+      </ValidationRule>
+      <ValidationRule valid={doSignupPasswordsMatch(password, confirmPassword)}>
+        Passwords match
+      </ValidationRule>
+    </div>
+  );
+}
+
+function ValidationRule({ valid, children }: { valid: boolean; children: ReactNode }) {
+  const Icon = valid ? CheckCircle2 : Circle;
+
+  return (
+    <p className={cn('flex items-center gap-2', valid ? 'text-emerald-800' : 'text-ink/55')}>
+      <Icon className="size-3.5" aria-hidden="true" />
+      {children}
+    </p>
   );
 }

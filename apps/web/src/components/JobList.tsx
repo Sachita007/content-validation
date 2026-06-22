@@ -10,11 +10,12 @@ export type JobListProps = {
   jobs: JobSummary[];
   selectedJobId: string | null;
   loading: boolean;
+  error: string | null;
   onSelect(jobId: string): void;
   onRefresh(): void;
 };
 
-export function JobList({ jobs, selectedJobId, loading, onSelect, onRefresh }: JobListProps) {
+export function JobList({ jobs, selectedJobId, loading, error, onSelect, onRefresh }: JobListProps) {
   return (
     <Card aria-labelledby="jobs-title">
       <div className="mb-4 flex items-start justify-between gap-4">
@@ -23,10 +24,12 @@ export function JobList({ jobs, selectedJobId, loading, onSelect, onRefresh }: J
           <h2 id="jobs-title" className="font-display text-3xl leading-none tracking-[-0.055em]">Processing jobs</h2>
         </div>
         <Button variant="ghost" type="button" onClick={onRefresh} disabled={loading}>
-          <RefreshCw className={cn('mr-2 size-4', loading && 'animate-spin')} aria-hidden="true" />
+          <RefreshCw className="mr-2 size-4" aria-hidden="true" />
           {loading ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
+      {error ? <p className="mb-4 rounded-xl border border-alert/20 bg-alert/10 p-3 text-sm text-alert" role="alert">{error}</p> : null}
+
 
       {jobs.length === 0 ? (
         <p className="rounded-2xl border border-ink/10 bg-white/50 p-4 text-sm text-ink/60">No jobs yet. Upload an image to start the first review.</p>
@@ -42,9 +45,6 @@ export function JobList({ jobs, selectedJobId, loading, onSelect, onRefresh }: J
                 type="button"
                 onClick={() => onSelect(job.id)}
               >
-                {job.id === selectedJobId ? (
-                  <span className="absolute inset-y-0 -left-1/3 w-1/3 animate-[scan_2.4s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-signal/50 to-transparent" aria-hidden="true" />
-                ) : null}
                 <span className="relative grid gap-1">
                   <strong>{job.originalFilename}</strong>
                   <span className="text-sm text-ink/60">{formatDate(job.createdAt)} · {formatBytes(job.sizeBytes)}</span>

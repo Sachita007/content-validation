@@ -3,6 +3,7 @@ import type { JobDetail, JobSummary } from '@media/shared';
 import { ApiError, getJob, getJobFile, listJobs, login, logout, refreshSession, retryJob, signup, uploadMedia, type LoginInput, type SignupInput } from '../api/client';
 import { streamJobUpdates } from '../api/jobUpdates';
 import type { AuthSession, JobFileResponse } from '../api/types';
+import { toDisplayError } from '../lib/displayErrors';
 
 export function useMediaWorkbench() {
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -20,14 +21,19 @@ export function useMediaWorkbench() {
   const [retrying, setRetrying] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [jobsError, setJobsError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const accessToken = session?.accessToken ?? null;
 
   useEffect(() => {
     void (async () => {
       try {
         setSession(await refreshSession());
-      } catch {
-        setSession(null);
+      } catch (error) {
+        clearSession();
+        if (!isExpectedNoSession(error)) {
+          setAuthError(toDisplayError(error, 'auth'));
+        }
       } finally {
         setBooting(false);
       }
@@ -36,9 +42,8 @@ export function useMediaWorkbench() {
 
   useEffect(() => {
     if (!accessToken) {
-      setJobs([]);
-      setSelectedJob(null);
-      setSelectedJobId(null);
+      clearSession();
+      setJobsError(null);
       return;
     }
 
@@ -51,6 +56,41 @@ export function useMediaWorkbench() {
     }
 
     void loadJobDetail(accessToken, selectedJobId);
+  }, [accessToken, selectedJobId]);
+
+  useEffect(() => {
+    if (!accessToken || !selectedJobId) {
+      setJobFile(null);
+      setPreviewError(null);
+      return;
+    }
+
+    let active = true;
+    setFileLoading(true);
+    setJobFile(null);
+    setPreviewError(null);
+
+    void getJobFile(accessToken, selectedJobId)
+      .then((response) => {
+        if (active) {
+          setJobFile(response.file);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setJobFile(null);
+          setPreviewError(toDisplayError(error, 'file'));
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setFileLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, [accessToken, selectedJobId]);
 
   useEffect(() => {
@@ -68,7 +108,11 @@ export function useMediaWorkbench() {
         upsertJobSummary(job);
       },
       onError(error) {
-        setStreamError(toDisplayError(error));
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+
+        setStreamError(toDisplayError(error, 'stream'));
       }
     });
 
@@ -78,11 +122,12 @@ export function useMediaWorkbench() {
   async function handleLogin(input: LoginInput) {
     setAuthLoading(true);
     setAuthError(null);
+    setJobsError(null);
 
     try {
       setSession(await login(input));
     } catch (error) {
-      setAuthError(toDisplayError(error));
+      setAuthError(toDisplayError(error, 'auth'));
     } finally {
       setAuthLoading(false);
     }
@@ -91,11 +136,12 @@ export function useMediaWorkbench() {
   async function handleSignup(input: SignupInput) {
     setAuthLoading(true);
     setAuthError(null);
+    setJobsError(null);
 
     try {
       setSession(await signup(input));
     } catch (error) {
-      setAuthError(toDisplayError(error));
+      setAuthError(toDisplayError(error, 'auth'));
     } finally {
       setAuthLoading(false);
     }
@@ -104,11 +150,10 @@ export function useMediaWorkbench() {
   async function handleLogout() {
     try {
       await logout();
+    } catch {
+      setAuthError('Signed out on this device, but the server session could not be ended. Try again when the service is reachable.');
     } finally {
-      setSession(null);
-      setJobs([]);
-      setSelectedJob(null);
-      setSelectedJobId(null);
+      clearSession();
     }
   }
 
@@ -125,7 +170,7 @@ export function useMediaWorkbench() {
       await loadJobs(accessToken, uploaded.jobId);
       setSelectedJobId(uploaded.jobId);
     } catch (error) {
-      setUploadError(toDisplayError(error));
+      setUploadError(toDisplayError(error, 'upload'));
     } finally {
       setUploadLoading(false);
     }
@@ -142,7 +187,7 @@ export function useMediaWorkbench() {
       const response = await getJobFile(accessToken, selectedJob.id);
       setJobFile(response.file);
     } catch (error) {
-      setStreamError(toDisplayError(error));
+      setStreamError(toDisplayError(error, 'file'));
     } finally {
       setFileLoading(false);
     }
@@ -161,7 +206,7 @@ export function useMediaWorkbench() {
       await loadJobDetail(accessToken, selectedJob.id);
       await loadJobs(accessToken, selectedJob.id);
     } catch (error) {
-      setStreamError(toDisplayError(error));
+      setStreamError(toDisplayError(error, 'retry'));
     } finally {
       setRetrying(false);
     }
@@ -171,6 +216,7 @@ export function useMediaWorkbench() {
     setSelectedJobId(jobId);
     setSelectedJob(null);
     setJobFile(null);
+    setPreviewError(null);
     setStreamError(null);
   }
 
@@ -182,7 +228,7 @@ export function useMediaWorkbench() {
 
   async function loadJobs(token: string, nextSelectedJobId = selectedJobId) {
     setJobsLoading(true);
-
+    setJobsError(null);
     try {
       const response = await listJobs(token);
       setJobs(response.jobs);
@@ -191,8 +237,12 @@ export function useMediaWorkbench() {
       }
     } catch (error) {
       if (isUnauthorized(error)) {
-        setSession(null);
+        clearSession();
+        setAuthError(toDisplayError(error, 'auth'));
+        return;
       }
+
+      setJobsError(toDisplayError(error, 'jobs'));
     } finally {
       setJobsLoading(false);
     }
@@ -200,14 +250,13 @@ export function useMediaWorkbench() {
 
   async function loadJobDetail(token: string, jobId: string) {
     setDetailLoading(true);
-    setJobFile(null);
 
     try {
       const response = await getJob(token, jobId);
       setSelectedJob(response.job);
       upsertJobSummary(response.job);
     } catch (error) {
-      setStreamError(toDisplayError(error));
+      setStreamError(toDisplayError(error, 'jobs'));
     } finally {
       setDetailLoading(false);
     }
@@ -234,6 +283,15 @@ export function useMediaWorkbench() {
     });
   }
 
+  function clearSession() {
+    setSession(null);
+    setJobs([]);
+    setSelectedJob(null);
+    setSelectedJobId(null);
+    setJobFile(null);
+    setPreviewError(null);
+  }
+
   return {
     session,
     booting,
@@ -249,6 +307,8 @@ export function useMediaWorkbench() {
     fileLoading,
     retrying,
     uploadError,
+    jobsError,
+    previewError,
     streamError,
     handleLogin,
     handleSignup,
@@ -261,14 +321,12 @@ export function useMediaWorkbench() {
   };
 }
 
-function toDisplayError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.message;
-  }
 
-  return error instanceof Error ? error.message : 'Request failed';
-}
 
 function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+function isExpectedNoSession(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }

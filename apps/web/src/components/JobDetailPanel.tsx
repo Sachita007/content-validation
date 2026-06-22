@@ -5,6 +5,7 @@ import { buttonVariants, Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { JobRail, StatusPill } from './StatusPill';
 import { cn } from '../lib/utils';
+import { toProcessingIssue } from '../lib/displayErrors';
 
 export type JobDetailPanelProps = {
   job: JobDetail | null;
@@ -32,8 +33,22 @@ export function JobDetailPanel({
       <Card className="grid min-h-[34rem] place-items-center text-center" aria-labelledby="detail-title">
         <div className="max-w-md">
           <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.14em] text-signal">Review</p>
-          <h2 id="detail-title" className="font-display text-4xl leading-none tracking-[-0.055em]">Select a job</h2>
-          <p className="mt-3 text-ink/60">Choose a processing job to inspect labels, safety signals, attempts, and source access.</p>
+          {streamError ? (
+            <>
+              <h2 id="detail-title" className="font-display text-4xl leading-none tracking-[-0.055em]">Review unavailable</h2>
+              <p className="mt-3 rounded-xl border border-alert/20 bg-alert/10 p-3 text-sm text-alert">{streamError}</p>
+            </>
+          ) : loading ? (
+            <>
+              <h2 id="detail-title" className="font-display text-4xl leading-none tracking-[-0.055em]">Loading review</h2>
+              <p className="mt-3 text-ink/60">Fetching the latest job details…</p>
+            </>
+          ) : (
+            <>
+              <h2 id="detail-title" className="font-display text-4xl leading-none tracking-[-0.055em]">Select a job</h2>
+              <p className="mt-3 text-ink/60">Choose a processing job to inspect labels, safety signals, attempts, and source access.</p>
+            </>
+          )}
         </div>
       </Card>
     );
@@ -55,12 +70,7 @@ export function JobDetailPanel({
       {loading ? <p className="text-sm text-ink/60">Loading job details…</p> : null}
       {streamError ? <p className="rounded-xl border border-alert/20 bg-alert/10 p-3 text-sm text-alert">{streamError}</p> : null}
 
-      {job.lastErrorMessage ? (
-        <div className="my-4 grid gap-1 rounded-xl border border-alert/20 bg-alert/10 p-3 text-sm text-alert">
-          <strong>{job.lastErrorCode ?? 'processing_failed'}</strong>
-          <span>{job.lastErrorMessage}</span>
-        </div>
-      ) : null}
+      {job.status === 'failed' ? <ProcessingIssueBanner errorCode={job.lastErrorCode} /> : null}
 
       <div className="my-4 flex flex-wrap gap-3">
         <Button variant="ghost" type="button" onClick={onOpenFile} disabled={fileLoading}>
@@ -78,7 +88,7 @@ export function JobDetailPanel({
         </Button>
       </div>
 
-      {job.result ? <ResultPanel job={job} /> : <p className="rounded-2xl border border-ink/10 bg-white/50 p-4 text-sm text-ink/60">Results will appear here when processing completes.</p>}
+      {job.result ? <ResultPanel job={job} /> : <p className="rounded-2xl border border-ink/10 bg-white/50 p-4 text-sm text-ink/60">{job.status === 'failed' ? 'Retry this failed review to request a fresh analysis.' : 'Results will appear here when processing completes.'}</p>}
     </Card>
   );
 }
@@ -131,6 +141,18 @@ function ResultPanel({ job }: { job: JobDetail }) {
           </ul>
         )}
       </article>
+    </div>
+  );
+}
+
+function ProcessingIssueBanner({ errorCode }: { errorCode: string | null }) {
+  const issue = toProcessingIssue(errorCode);
+
+  return (
+    <div className="my-4 grid gap-2 rounded-xl border border-alert/20 bg-alert/10 p-4 text-sm text-alert">
+      <strong>{issue.title}</strong>
+      <span>{issue.message}</span>
+      {issue.supportCode ? <span className="font-mono text-xs uppercase tracking-[0.08em] text-alert/70">Reference: {issue.supportCode}</span> : null}
     </div>
   );
 }

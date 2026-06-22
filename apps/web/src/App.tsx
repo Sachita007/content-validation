@@ -1,6 +1,8 @@
 import { AuthPanel } from './components/AuthPanel';
+import { DashboardOverview } from './components/DashboardOverview';
 import { JobDetailPanel } from './components/JobDetailPanel';
 import { JobList } from './components/JobList';
+import { NotificationCenter } from './components/NotificationCenter';
 import { UploadPanel } from './components/UploadPanel';
 import { Button } from './components/ui/Button';
 import { useMediaWorkbench } from './hooks/useMediaWorkbench';
@@ -30,17 +32,21 @@ export function App() {
           <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.14em] text-signal">Content validation</p>
           <h1 className="font-display text-5xl leading-none tracking-[-0.055em] sm:text-6xl lg:text-7xl">Media review bench</h1>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-ink/70">{workbench.session.user.name}</span>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <NotificationCenter jobs={workbench.jobs} onSelect={workbench.selectJob} />
+          <span className="rounded-full border border-ink/10 bg-white/55 px-3 py-2 text-sm text-ink/70">{workbench.session.user.name}</span>
           <Button variant="ghost" type="button" onClick={workbench.handleLogout}>Sign out</Button>
         </div>
       </header>
 
-      <section className="mx-auto grid max-w-[86rem] gap-5 lg:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.2fr)]">
+      <DashboardOverview jobs={workbench.jobs} selectedJobId={workbench.selectedJob?.id ?? workbench.selectedJobId} previewFile={workbench.jobFile} previewLoading={workbench.fileLoading} previewError={workbench.previewError} />
+
+      <section className="mx-auto grid max-w-[86rem] gap-5 lg:grid-cols-[minmax(20rem,0.82fr)_minmax(0,1.18fr)]">
         <div className="grid content-start gap-5">
           <UploadPanel loading={workbench.uploadLoading} error={workbench.uploadError} onUpload={workbench.handleUpload} />
           <JobList
             jobs={workbench.jobs}
+            error={workbench.jobsError}
             selectedJobId={workbench.selectedJob?.id ?? workbench.selectedJobId}
             loading={workbench.jobsLoading}
             onSelect={workbench.selectJob}

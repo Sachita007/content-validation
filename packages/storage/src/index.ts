@@ -10,6 +10,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export type ObjectStorageConfig = {
   endpoint?: string | undefined;
+  publicEndpoint?: string | undefined;
   region: string;
   bucket: string;
   accessKeyId: string;
@@ -73,21 +74,10 @@ export type ObjectStorage = {
 };
 
 export function createS3ObjectStorage(config: ObjectStorageConfig): ObjectStorage {
-  const clientConfig: S3ClientConfig = {
-    region: config.region,
-    forcePathStyle: config.forcePathStyle,
-    credentials: {
-      accessKeyId: config.accessKeyId,
-      secretAccessKey: config.secretAccessKey
-    }
-  };
-
-  if (config.endpoint) {
-    clientConfig.endpoint = config.endpoint;
-  }
-
-  const client = new S3Client(clientConfig);
-
+  const client = new S3Client(toS3ClientConfig(config, config.endpoint));
+  const signingClient = config.publicEndpoint && config.publicEndpoint !== config.endpoint
+    ? new S3Client(toS3ClientConfig(config, config.publicEndpoint))
+    : client;
   return {
     async uploadObject(input) {
       await client.send(
@@ -135,7 +125,7 @@ export function createS3ObjectStorage(config: ObjectStorageConfig): ObjectStorag
 
     getSignedReadUrl(key) {
       return getSignedUrl(
-        client,
+        signingClient,
         new GetObjectCommand({
           Bucket: config.bucket,
           Key: key
@@ -144,6 +134,23 @@ export function createS3ObjectStorage(config: ObjectStorageConfig): ObjectStorag
       );
     }
   };
+}
+
+function toS3ClientConfig(config: ObjectStorageConfig, endpoint: string | undefined): S3ClientConfig {
+  const clientConfig: S3ClientConfig = {
+    region: config.region,
+    forcePathStyle: config.forcePathStyle,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey
+    }
+  };
+
+  if (endpoint) {
+    clientConfig.endpoint = endpoint;
+  }
+
+  return clientConfig;
 }
 
 type ByteChunk = Uint8Array | ArrayBuffer | ArrayBufferView;
