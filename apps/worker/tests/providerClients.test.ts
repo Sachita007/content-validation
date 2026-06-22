@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PermanentProviderError, TransientProviderError } from '../src/providers/types';
-import { readJson } from '../src/providers/http';
+import { readJson, throwForHttpStatus } from '../src/providers/http';
 import { parseHuggingFaceCaptionResponse } from '../src/providers/huggingFaceCaptionClient';
 
 describe('provider response handling', () => {
@@ -20,6 +20,24 @@ describe('provider response handling', () => {
       code: 'provider_http_transient',
       kind: 'transient'
     });
+  });
+
+  it('classifies JSON retryable HTTP errors as transient with provider detail', () => {
+    const body = { error: { message: 'rate limit exceeded' } };
+    const response = new Response(JSON.stringify(body), { status: 429 });
+    const throwStatus = () => throwForHttpStatus(response, 'Test provider', body);
+
+    expect(throwStatus).toThrow(TransientProviderError);
+    expect(throwStatus).toThrow('Test provider request failed with HTTP 429: rate limit exceeded');
+  });
+
+  it('classifies JSON non-retryable HTTP errors as permanent', () => {
+    const body = { error: 'bad request' };
+    const response = new Response(JSON.stringify(body), { status: 400 });
+    const throwStatus = () => throwForHttpStatus(response, 'Test provider', body);
+
+    expect(throwStatus).toThrow(PermanentProviderError);
+    expect(throwStatus).toThrow('Test provider request failed with HTTP 400: bad request');
   });
 
   it('classifies non-JSON success responses as malformed provider responses', async () => {

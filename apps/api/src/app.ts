@@ -11,6 +11,7 @@ import { AuthRepository } from './repositories/authRepository.js';
 import { JobRepository } from './repositories/jobRepository.js';
 import { MediaRepository } from './repositories/mediaRepository.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createDocsRouter } from './routes/docsRoutes.js';
 import { createJobRouter } from './routes/jobRoutes.js';
 import { createMediaRouter } from './routes/mediaRoutes.js';
 import { AuthService } from './services/authService.js';
@@ -58,6 +59,7 @@ export function createApp(config: ApiConfig, logger: Logger) {
   app.get('/api/health', (_request, response) => {
     response.json({ status: 'ok' });
   });
+  app.use('/api', createDocsRouter());
 
   app.use('/api/auth', createAuthRouter(authService, config, logger));
   app.use('/api/media', createMediaRouter(mediaService, config, logger));

@@ -53,7 +53,7 @@ export function startImageProcessingWorker(): void {
           await db.$disconnect();
           logger.info('worker.stopped', { signal });
         } catch (error) {
-          logger.error('worker.stop_failed', { signal, error });
+          logger.error('worker.stop_failed', { signal, err: error });
           process.exitCode = 1;
         }
       })();

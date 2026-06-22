@@ -38,6 +38,24 @@ describe('ImageProcessingService', () => {
     expect(state.downloadedKeys).toEqual([]);
   });
 
+  it('skips and logs jobs that are no longer processable by the worker', async () => {
+    const loggedWarnings: LoggedMessage[] = [];
+    const state = createState({ job: null });
+    const service = createService(state, { warnings: loggedWarnings });
+
+    const outcome = await service.processImageJob({ jobId: 'job-1' });
+
+    expect(outcome).toEqual({ status: 'skipped', jobId: 'job-1', reason: 'job_not_found' });
+    expect(state.startedJobs).toEqual([]);
+    expect(state.downloadedKeys).toEqual([]);
+    expect(loggedWarnings).toEqual([
+      {
+        message: 'worker.job_not_found',
+        meta: { jobId: 'job-1' }
+      }
+    ]);
+  });
+
   it('processes queued jobs and completes flagged results', async () => {
     const state = createState({ safety: flaggedResult });
     const service = createService(state);
@@ -202,6 +220,11 @@ type TestState = {
   failedJobs: AttemptFailureInput[];
 };
 
+type LoggedMessage = {
+  message: string;
+  meta: Record<string, unknown> | undefined;
+};
+
 function createState(overrides: Partial<TestState> = {}): TestState {
   return {
     job: createJob(JobStatus.queued),
@@ -217,8 +240,8 @@ function createState(overrides: Partial<TestState> = {}): TestState {
   };
 }
 
-function createService(state: TestState): ImageProcessingService {
-  return new ImageProcessingService(createRepository(state), createStorage(state), createProviders(state), createSilentLogger());
+function createService(state: TestState, logs: { warnings?: LoggedMessage[]; errors?: LoggedMessage[] } = {}): ImageProcessingService {
+  return new ImageProcessingService(createRepository(state), createStorage(state), createProviders(state), createLogger(logs));
 }
 
 function createRepository(state: TestState): WorkerJobRepository {
@@ -292,16 +315,22 @@ function createProviders(state: TestState) {
   };
 }
 
-function createSilentLogger(): Logger {
-  return {
+function createLogger(logs: { warnings?: LoggedMessage[]; errors?: LoggedMessage[] } = {}): Logger {
+  const logger: Logger = {
     debug() {},
     info() {},
-    warn() {},
-    error() {},
+    warn(message, meta) {
+      logs.warnings?.push({ message, meta });
+    },
+    error(message, meta) {
+      logs.errors?.push({ message, meta });
+    },
     child() {
-      return this;
+      return logger;
     }
   };
+
+  return logger;
 }
 
 function createJob(status: JobStatus): JobForProcessing {

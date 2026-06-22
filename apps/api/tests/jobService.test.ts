@@ -60,6 +60,24 @@ describe('JobService', () => {
     });
   });
 
+  it('returns flagged result categories for completed jobs', async () => {
+    const state = createState({
+      job: createJob({
+        status: JobStatus.completed,
+        result: createResult({ flagged: true, flaggedCategories: ['adult', 'violence'] })
+      })
+    });
+    const service = createService(state);
+
+    const result = await service.getJobResult(userId, jobId);
+
+    expect(result).toMatchObject({
+      jobId,
+      flagged: true,
+      flaggedCategories: ['adult', 'violence']
+    });
+  });
+
   it('rejects unavailable job results', async () => {
     const state = createState({ job: createJob({ status: JobStatus.processing, result: null }) });
     const service = createService(state);
@@ -89,6 +107,32 @@ describe('JobService', () => {
         createdAt: '2026-06-21T00:00:00.000Z'
       }
     });
+  });
+
+  it('does not sign source files for jobs outside the user scope', async () => {
+    const signedKeys: string[] = [];
+    const state = createState({ job: null, signedKeys });
+    const service = createService(state);
+
+    await expect(service.getJobFile(userId, jobId)).rejects.toMatchObject({
+      code: 'job_not_found',
+      statusCode: 404
+    });
+    expect(signedKeys).toEqual([]);
+  });
+
+  it('does not prepare or enqueue retries for jobs outside the user scope', async () => {
+    const preparedJobs: string[] = [];
+    const enqueuedJobs: string[] = [];
+    const state = createState({ job: null, preparedJobs, enqueuedJobs });
+    const service = createService(state);
+
+    await expect(service.retryJob(userId, jobId)).rejects.toMatchObject({
+      code: 'job_not_found',
+      statusCode: 404
+    });
+    expect(preparedJobs).toEqual([]);
+    expect(enqueuedJobs).toEqual([]);
   });
 
   it('retries failed jobs by resetting state and enqueueing processing', async () => {
@@ -123,6 +167,26 @@ describe('JobService', () => {
     expect(enqueuedJobs).toEqual([]);
   });
 
+  it('does not enqueue retries when retry preparation loses the failed job', async () => {
+    const enqueuedJobs: string[] = [];
+    const queuedJobs: string[] = [];
+    const state = createState({
+      job: createJob({ status: JobStatus.failed }),
+      enqueuedJobs,
+      queuedJobs,
+      prepareResult: false
+    });
+    const service = createService(state);
+
+    await expect(service.retryJob(userId, jobId)).rejects.toMatchObject({
+      code: 'job_not_retryable',
+      statusCode: 409
+    });
+    expect(state.preparedJobs).toEqual([jobId]);
+    expect(enqueuedJobs).toEqual([]);
+    expect(queuedJobs).toEqual([]);
+  });
+
   it('marks retry jobs failed when enqueueing fails', async () => {
     const failedQueueMarks: string[] = [];
     const state = createState({
@@ -138,6 +202,49 @@ describe('JobService', () => {
     });
     expect(failedQueueMarks).toEqual([`${jobId}:redis unavailable`]);
   });
+
+  it('logs retry enqueue failures even when marking the retry failed also fails', async () => {
+    const loggedErrors: LoggedMessage[] = [];
+    const originalError = new Error('redis unavailable');
+    const markError = new Error('database unavailable');
+    const state = createState({
+      job: createJob({ status: JobStatus.failed }),
+      queueError: originalError,
+      markQueueFailureError: markError
+    });
+    const service = new JobService(
+      createRepository(state),
+      createStorage(state),
+      createQueue(state),
+      createLogger({ errors: loggedErrors })
+    );
+
+    await expect(service.retryJob(userId, jobId)).rejects.toMatchObject({
+      code: 'queue_enqueue_failed',
+      statusCode: 503
+    });
+    expect(state.failedQueueMarks).toEqual([]);
+    expect(loggedErrors).toEqual([
+      {
+        message: 'jobs.retry_queue_failure_mark_failed',
+        meta: {
+          userId,
+          jobId,
+          err: markError,
+          originalError
+        }
+      },
+      {
+        message: 'jobs.retry_enqueue_failed',
+        meta: {
+          userId,
+          jobId,
+          err: originalError
+        }
+      }
+    ]);
+  });
+
 });
 
 type TestState = {
@@ -149,7 +256,13 @@ type TestState = {
   queuedJobs: string[];
   failedQueueMarks: string[];
   queueError?: Error;
+  markQueueFailureError?: Error;
   prepareResult: boolean;
+};
+
+type LoggedMessage = {
+  message: string;
+  meta: Record<string, unknown> | undefined;
 };
 
 function createState(overrides: Partial<TestState> = {}): TestState {
@@ -169,7 +282,7 @@ function createState(overrides: Partial<TestState> = {}): TestState {
 }
 
 function createService(state: TestState): JobService {
-  return new JobService(createRepository(state), createStorage(state), createQueue(state), createSilentLogger());
+  return new JobService(createRepository(state), createStorage(state), createQueue(state), createLogger());
 }
 
 function createRepository(state: TestState): JobRepositoryPort {
@@ -189,6 +302,10 @@ function createRepository(state: TestState): JobRepositoryPort {
       return Promise.resolve(createJob({ status: JobStatus.queued, queueJobId }));
     },
     markJobRetryQueueFailed(requestedJobId, errorMessage) {
+      if (state.markQueueFailureError) {
+        return Promise.reject(state.markQueueFailureError);
+      }
+
       state.failedQueueMarks.push(`${requestedJobId}:${errorMessage}`);
       return Promise.resolve(createJob({ status: JobStatus.failed, lastErrorMessage: errorMessage }));
     }
@@ -222,12 +339,14 @@ function createQueue(state: TestState): JobQueuePort {
   };
 }
 
-function createSilentLogger(): Logger {
+function createLogger(logs: { errors?: LoggedMessage[] } = {}): Logger {
   const logger: Logger = {
     debug() {},
     info() {},
     warn() {},
-    error() {},
+    error(message, meta) {
+      logs.errors?.push({ message, meta });
+    },
     child() {
       return logger;
     }

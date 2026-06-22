@@ -25,12 +25,19 @@ function createUpload(): UploadCandidate {
   };
 }
 
-function createSilentLogger(): Logger {
+type LoggedMessage = {
+  message: string;
+  meta: Record<string, unknown> | undefined;
+};
+
+function createLogger(logs: { errors?: LoggedMessage[] } = {}): Logger {
   const logger: Logger = {
     debug() {},
     info() {},
     warn() {},
-    error() {},
+    error(message, meta) {
+      logs.errors?.push({ message, meta });
+    },
     child() {
       return logger;
     }
@@ -51,7 +58,7 @@ describe('MediaService', () => {
       }
     };
     const repository = createRepository();
-    const service = new MediaService(repository, storage, queue, createSilentLogger());
+    const service = new MediaService(repository, storage, queue, createLogger());
 
     const response = await service.uploadMedia('user-1', createUpload());
 
@@ -85,10 +92,48 @@ describe('MediaService', () => {
         throw new Error('Unexpected queue failure mark');
       }
     };
-    const service = new MediaService(repository, storage, queue, createSilentLogger());
+    const service = new MediaService(repository, storage, queue, createLogger());
 
     await expect(service.uploadMedia('user-1', createUpload())).rejects.toThrow('database unavailable');
     expect(deletedKeys).toHaveLength(1);
+  });
+
+  it('logs cleanup failures when metadata creation leaves an orphaned upload', async () => {
+    const uploadedKeys: string[] = [];
+    const deletedKeys: string[] = [];
+    const loggedErrors: LoggedMessage[] = [];
+    const deleteError = new Error('storage unavailable');
+    const storage = createStorage({ uploadedKeys, deletedKeys, deleteError });
+    const queue = createQueue();
+    const repository: MediaRepositoryPort = {
+      createMediaFileWithJob() {
+        return Promise.reject(new Error('database unavailable'));
+      },
+      markJobQueued() {
+        throw new Error('Unexpected queue success');
+      },
+      markJobQueueFailed() {
+        throw new Error('Unexpected queue failure mark');
+      }
+    };
+    const service = new MediaService(repository, storage, queue, createLogger({ errors: loggedErrors }));
+
+    await expect(service.uploadMedia('user-1', createUpload())).rejects.toMatchObject({
+      code: 'media_metadata_failed',
+      statusCode: 500
+    });
+    expect(uploadedKeys).toHaveLength(1);
+    expect(deletedKeys).toEqual(uploadedKeys);
+    expect(loggedErrors).toEqual([
+      {
+        message: 'media.upload_orphan_cleanup_failed',
+        meta: {
+          userId: 'user-1',
+          storageKey: uploadedKeys[0],
+          err: deleteError
+        }
+      }
+    ]);
   });
 
   it('marks the job failed when enqueue fails', async () => {
@@ -100,7 +145,7 @@ describe('MediaService', () => {
       }
     };
     const repository = createRepository({ failedJobs });
-    const service = new MediaService(repository, storage, queue, createSilentLogger());
+    const service = new MediaService(repository, storage, queue, createLogger());
 
     await expect(service.uploadMedia('user-1', createUpload())).rejects.toMatchObject({
       code: 'queue_enqueue_failed'
@@ -109,13 +154,16 @@ describe('MediaService', () => {
   });
 });
 
-function createStorage(state: { uploadedKeys?: string[]; deletedKeys?: string[] } = {}): ObjectStorage {
+function createStorage(state: { uploadedKeys?: string[]; deletedKeys?: string[]; deleteError?: Error } = {}): ObjectStorage {
   return {
     async uploadObject(input) {
       state.uploadedKeys?.push(input.key);
     },
     async deleteObject(key) {
       state.deletedKeys?.push(key);
+      if (state.deleteError) {
+        throw state.deleteError;
+      }
     },
     async getObjectBytes() {
       return new Uint8Array();

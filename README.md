@@ -8,7 +8,7 @@ Phase 9 web application UI complete.
 
 Implemented foundation pieces:
 
-- npm workspace monorepo
+- pnpm workspace monorepo
 - API, worker, web, shared, logger, storage, queue, and database package folders
 - TypeScript base config
 - ESLint config
@@ -65,23 +65,25 @@ packages/
 ## Development commands
 
 ```sh
-npm install
-npm run db:generate
-npm run db:migrate
-npm run db:deploy
-npm run typecheck
-npm run lint
-npm test
-npm run build
+pnpm install
+pnpm run db:generate
+pnpm run db:migrate
+pnpm run db:deploy
+pnpm run typecheck
+pnpm run lint
+pnpm test
+pnpm run build
 ```
 
 Run individual services:
 
 ```sh
-npm run dev:api
-npm run dev:worker
-npm run dev:web
+pnpm run dev:api
+pnpm run dev:worker
+pnpm run dev:web
 ```
+
+API documentation is served by the API service at `/api/docs`; the raw OpenAPI document is available at `/api/openapi.json`.
 
 ## Local environment
 
@@ -90,6 +92,8 @@ Copy `.env.example` to `.env` before running services that need infrastructure c
 ```sh
 cp .env.example .env
 ```
+
+Docker Compose host ports can be overridden with `API_HOST_PORT`, `WEB_HOST_PORT`, `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`, `MINIO_API_HOST_PORT`, and `MINIO_CONSOLE_HOST_PORT` when the default local ports are already in use.
 
 The worker uses Hugging Face Router chat completions for image captioning by default, with `zai-org/GLM-4.6V-Flash:zai-org` as the caption model. Override `HUGGINGFACE_CAPTION_MODEL`, `HUGGINGFACE_CAPTION_ENDPOINT`, or `HUGGINGFACE_CAPTION_PROMPT` only when the target model is available through Hugging Face Inference Providers.
 

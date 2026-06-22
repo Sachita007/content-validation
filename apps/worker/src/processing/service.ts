@@ -170,8 +170,8 @@ export class ImageProcessingService {
         failedStep: failure.step,
         errorCode: failure.code,
         errorMessage: failure.message,
-        err: failure,
-        recordError
+        err: recordError,
+        originalError: failure
       });
       throw toProcessingFailure('record_failure', recordError);
     }
@@ -199,8 +199,8 @@ export class ImageProcessingService {
         failedStep: failure.step,
         errorCode: failure.code,
         errorMessage: failure.message,
-        err: failure,
-        recordError
+        err: recordError,
+        originalError: failure
       });
       throw toProcessingFailure('record_failure', recordError);
     }
