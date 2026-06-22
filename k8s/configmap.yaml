@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: media-config
+  namespace: media
+data:
+  NODE_ENV: "production"
+  API_PORT: "4000"
+  LOG_LEVEL: "info"
+  REDIS_URL: "redis://redis:6379"
+  QUEUE_ATTEMPTS: "3"
+  QUEUE_BACKOFF_DELAY_MS: "5000"
+  QUEUE_REMOVE_ON_COMPLETE_COUNT: "1000"
+  QUEUE_REMOVE_ON_FAIL_COUNT: "5000"
+  JOB_UPDATES_POLL_INTERVAL_MS: "1000"
+  JOB_UPDATES_HEARTBEAT_INTERVAL_MS: "15000"
+  JOB_UPDATES_CLIENT_RETRY_MS: "5000"
+  ACCESS_TOKEN_TTL_SECONDS: "900"
+  REFRESH_TOKEN_TTL_DAYS: "30"
+  REFRESH_COOKIE_NAME: "refresh_token"
+  COOKIE_SECURE: "false"
+  CORS_ORIGIN: "http://13.205.206.34"
+  S3_REGION: "ap-south-1"
+  S3_BUCKET: "content-validation-media-304152263737-ap-south-1"
+  S3_FORCE_PATH_STYLE: "false"
+  SIGNED_URL_TTL_SECONDS: "300"
+  HUGGINGFACE_CAPTION_MODEL: "zai-org/GLM-4.6V-Flash:zai-org"
+  HUGGINGFACE_CAPTION_ENDPOINT: "https://router.huggingface.co/v1/chat/completions"
+  HUGGINGFACE_CAPTION_PROMPT: "Write one concise factual caption for this image. Return only the caption."
+  GOOGLE_VISION_MAX_LABELS: "20"
+  BULLMQ_CONCURRENCY: "5"

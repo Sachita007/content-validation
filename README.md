@@ -44,7 +44,7 @@ Implemented foundation pieces:
 - protected per-job Server-Sent Events update stream
 - Tailwind/shadcn-style React web app for auth, upload, job review, retries, and live updates
 
-OpenAPI spec, Excalidraw diagrams, and production reverse proxy routing will be added in later phases.
+Excalidraw diagrams and production domain/TLS routing will be added in later phases.
 
 ## Repository layout
 
@@ -84,6 +84,10 @@ pnpm run dev:web
 ```
 
 API documentation is served by the API service at `/api/docs`; the raw OpenAPI document is available at `/api/openapi.json`.
+
+## Deployment
+
+AWS k3s deployment and CI/CD setup are documented in [`docs/deployment-aws-k3s.md`](docs/deployment-aws-k3s.md).
 
 ## Local environment
 

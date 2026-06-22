@@ -1,0 +1,68 @@
+name: Deploy to k3s
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  APP_NAME: content-validation
+  AWS_REGION: ap-south-1
+  AWS_ACCOUNT_ID: "304152263737"
+  AWS_ROLE_ARN: arn:aws:iam::304152263737:role/content-validation-github-actions-role
+  EC2_INSTANCE_ID: i-0958da42c53351eb9
+  DEPLOY_BUCKET: content-validation-deploy-304152263737-ap-south-1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" |
+            docker login --username AWS --password-stdin "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+
+      - name: Build and push images
+        env:
+          ECR_REGISTRY: ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          API_IMAGE="$ECR_REGISTRY/content-validation-api:$IMAGE_TAG"
+          WORKER_IMAGE="$ECR_REGISTRY/content-validation-worker:$IMAGE_TAG"
+          WEB_IMAGE="$ECR_REGISTRY/content-validation-web:$IMAGE_TAG"
+
+          docker build -f apps/api/Dockerfile -t "$API_IMAGE" -t "$ECR_REGISTRY/content-validation-api:latest" .
+          docker build -f apps/worker/Dockerfile -t "$WORKER_IMAGE" -t "$ECR_REGISTRY/content-validation-worker:latest" .
+          docker build -f apps/web/Dockerfile -t "$WEB_IMAGE" -t "$ECR_REGISTRY/content-validation-web:latest" .
+
+          docker push "$API_IMAGE"
+          docker push "$WORKER_IMAGE"
+          docker push "$WEB_IMAGE"
+          docker push "$ECR_REGISTRY/content-validation-api:latest"
+          docker push "$ECR_REGISTRY/content-validation-worker:latest"
+          docker push "$ECR_REGISTRY/content-validation-web:latest"
+
+          {
+            echo "API_IMAGE=$API_IMAGE"
+            echo "WORKER_IMAGE=$WORKER_IMAGE"
+            echo "WEB_IMAGE=$WEB_IMAGE"
+            echo "ECR_REGISTRY=$ECR_REGISTRY"
+          } >> "$GITHUB_ENV"
+
+      - name: Deploy through SSM
+        run: scripts/send-ssm-deploy.sh

@@ -33,6 +33,9 @@ COPY packages/storage/package.json packages/storage/package.json
 COPY packages/queue/package.json packages/queue/package.json
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build /app/node_modules/.prisma node_modules/.prisma
+COPY prisma.config.ts prisma.config.ts
+COPY prisma/schema.prisma prisma/schema.prisma
+COPY prisma/migrations prisma/migrations
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/packages/database/dist packages/database/dist
