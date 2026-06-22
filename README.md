@@ -4,7 +4,7 @@ Production-grade image upload and asynchronous AI processing system.
 
 ## Current status
 
-Phase 7 job access and retry API complete.
+Phase 9 web application UI complete.
 
 Implemented foundation pieces:
 
@@ -41,8 +41,10 @@ Implemented foundation pieces:
 - processing result persistence with flagged category detection
 - completed, flagged, and failed job notifications
 - protected job list, detail, result, source-file URL, and retry endpoints
+- protected per-job Server-Sent Events update stream
+- Tailwind/shadcn-style React web app for auth, upload, job review, retries, and live updates
 
-Frontend screens, SSE updates, OpenAPI spec, and Excalidraw diagrams will be added in later phases.
+OpenAPI spec, Excalidraw diagrams, and production reverse proxy routing will be added in later phases.
 
 ## Repository layout
 
@@ -88,6 +90,8 @@ Copy `.env.example` to `.env` before running services that need infrastructure c
 ```sh
 cp .env.example .env
 ```
+
+The worker uses Hugging Face Router chat completions for image captioning by default, with `zai-org/GLM-4.6V-Flash:zai-org` as the caption model. Override `HUGGINGFACE_CAPTION_MODEL`, `HUGGINGFACE_CAPTION_ENDPOINT`, or `HUGGINGFACE_CAPTION_PROMPT` only when the target model is available through Hugging Face Inference Providers.
 
 ## Authentication API
 
@@ -136,6 +140,7 @@ GET  /api/jobs
 GET  /api/jobs/:jobId
 GET  /api/jobs/:jobId/result
 GET  /api/jobs/:jobId/file
+GET  /api/jobs/:jobId/events
 POST /api/jobs/:jobId/retry
 ```
 
@@ -148,6 +153,23 @@ Current behavior:
 - returns signed read URLs for the original private object
 - retries failed jobs by resetting their state and enqueueing a new BullMQ job
 - rejects retry requests for jobs that are not failed
+- streams per-job updates over Server-Sent Events
+- polls PostgreSQL for durable state changes and emits heartbeat comments while open
+- closes the stream when a job reaches `completed` or `failed`
+
+## Web application
+
+Implemented screens:
+
+- sign in and account creation
+- authenticated media upload
+- processing job ledger
+- job detail/result review
+- signed source-image access
+- failed-job retry
+- live job updates through authenticated fetch-backed SSE streaming
+
+The web app uses Tailwind CSS with local shadcn-style primitives for buttons, cards, badges, and inputs. The default API base path is `/api`; set `VITE_API_BASE_URL` for local development without same-origin routing.
 
 ## Structured logging
 

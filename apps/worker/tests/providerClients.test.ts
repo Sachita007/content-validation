@@ -31,14 +31,30 @@ describe('provider response handling', () => {
     });
   });
 
-  it('rejects empty Hugging Face caption result arrays', () => {
-    expect(() => parseHuggingFaceCaptionResponse([])).toThrow(PermanentProviderError);
-    expect(() => parseHuggingFaceCaptionResponse([])).toThrow('returned no caption results');
+  it('rejects Hugging Face chat responses without choices', () => {
+    expect(() => parseHuggingFaceCaptionResponse({ choices: [] })).toThrow(PermanentProviderError);
+    expect(() => parseHuggingFaceCaptionResponse({ choices: [] })).toThrow('did not include caption choices');
+  });
+
+  it('normalizes Hugging Face chat completion content', () => {
+    expect(
+      parseHuggingFaceCaptionResponse({
+        choices: [{ message: { content: '  a woman walking a dog  ' } }]
+      })
+    ).toBe('a woman walking a dog');
+  });
+
+  it('rejects empty Hugging Face chat completion content', () => {
+    expect(() =>
+      parseHuggingFaceCaptionResponse({
+        choices: [{ message: { content: '   ' } }]
+      })
+    ).toThrow(PermanentProviderError);
   });
 
   it('keeps Hugging Face model-loading errors retryable', () => {
-    expect(() =>
-      parseHuggingFaceCaptionResponse({ error: 'model loading', estimated_time: 2 })
-    ).toThrow(TransientProviderError);
+    expect(() => parseHuggingFaceCaptionResponse({ error: 'model loading', estimated_time: 2 })).toThrow(
+      TransientProviderError
+    );
   });
 });
