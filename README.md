@@ -600,7 +600,6 @@ Flagged content handling:
 
 ## CI/CD and AWS deployment
 
-Detailed AWS notes are in [`docs/deployment-aws-k3s.md`](docs/deployment-aws-k3s.md). The important deployment resources are also summarized here.
 
 ### AWS resources
 
@@ -734,19 +733,7 @@ The test suite includes API service tests, upload validation tests, auth token t
 
 ## Useful production commands
 
-Manual deployment from a machine with AWS credentials:
-
-```sh
-AWS_REGION=ap-south-1 \
-DEPLOY_BUCKET=content-validation-deploy-304152263737-ap-south-1 \
-EC2_INSTANCE_ID=i-0958da42c53351eb9 \
-API_IMAGE=304152263737.dkr.ecr.ap-south-1.amazonaws.com/content-validation-api:latest \
-WORKER_IMAGE=304152263737.dkr.ecr.ap-south-1.amazonaws.com/content-validation-worker:latest \
-WEB_IMAGE=304152263737.dkr.ecr.ap-south-1.amazonaws.com/content-validation-web:latest \
-scripts/send-ssm-deploy.sh
-```
-
-Cluster checks through SSM or on the EC2 instance:
+Cluster checks the EC2 instance:
 
 ```sh
 kubectl get pods -n media
